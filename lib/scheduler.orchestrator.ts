@@ -121,9 +121,12 @@ export class SchedulerOrchestrator
     const cronJobs = this.schedulerRegistry.getCronJobs();
     const completions: ReturnType<CronJob['stop']>[] = [];
     // Stop every job before waiting for callbacks that opted into completion.
-    // Snapshot names because onComplete can synchronously register new jobs.
+    // Snapshot names because onComplete can synchronously add or remove jobs.
     for (const name of Array.from(cronJobs.keys())) {
-      const cronJob = this.schedulerRegistry.getCronJob(name);
+      const cronJob = cronJobs.get(name);
+      if (!cronJob) {
+        continue;
+      }
       completions.push(cronJob.stop());
       cronJobs.delete(name);
     }

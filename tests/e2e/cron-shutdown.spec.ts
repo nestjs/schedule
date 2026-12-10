@@ -135,6 +135,29 @@ describe('Cron shutdown', () => {
     }
   });
 
+  it('should finish shutdown if a completion callback deletes a later job', async () => {
+    const options = {
+      cronTime: CronExpression.EVERY_SECOND,
+      onTick: vi.fn(),
+      start: true,
+    };
+    const first = CronJob.from({
+      ...options,
+      onComplete: () => registry.deleteCronJob('removed'),
+    });
+    const removed = CronJob.from(options);
+    const remaining = CronJob.from(options);
+    registry.addCronJob('first', first);
+    registry.addCronJob('removed', removed);
+    registry.addCronJob('remaining', remaining);
+
+    await app.close();
+
+    expect(remaining.isActive).toBe(false);
+    expect(registry.getCronJobs().size).toBe(0);
+    expect(onApplicationShutdown).toHaveBeenCalledTimes(1);
+  });
+
   it('should stop a later job replaced by a completion callback during shutdown', async () => {
     const replacementOnComplete = vi.fn();
     const replacement = CronJob.from({
