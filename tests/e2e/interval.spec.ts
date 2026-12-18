@@ -137,6 +137,54 @@ describe('Interval', () => {
     expect(app.get(SchedulerRegistry).getIntervals()).toHaveLength(1);
   });
 
+  it('should register a named interval once when a factory provider returns its instance', async () => {
+    @Injectable()
+    class NamedService {
+      @Interval('picked', 1000)
+      handleInterval() {}
+    }
+
+    const module = await Test.createTestingModule({
+      imports: [ScheduleModule.forRoot()],
+      providers: [
+        NamedService,
+        {
+          provide: 'PICKED',
+          useFactory: (service: NamedService) => service,
+          inject: [NamedService],
+        },
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    await app.init();
+
+    expect(app.get(SchedulerRegistry).getIntervals()).toEqual(['picked']);
+  });
+
+  it('should register an unnamed interval once when a factory provider returns its instance', async () => {
+    @Injectable()
+    class UnnamedService {
+      @Interval(1000)
+      handleInterval() {}
+    }
+
+    const module = await Test.createTestingModule({
+      imports: [ScheduleModule.forRoot()],
+      providers: [
+        UnnamedService,
+        {
+          provide: 'PICKED',
+          useFactory: (service: UnnamedService) => service,
+          inject: [UnnamedService],
+        },
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    await app.init();
+
+    expect(app.get(SchedulerRegistry).getIntervals()).toHaveLength(1);
+  });
+
   it('should clean up dynamic intervals on application shutdown', async () => {
     const service = app.get(IntervalService);
     await app.init();

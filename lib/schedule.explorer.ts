@@ -29,12 +29,18 @@ export class ScheduleExplorer implements OnModuleInit {
       ...this.discoveryService.getControllers(),
       ...this.discoveryService.getProviders(),
     ];
+    // A factory provider can return another provider's instance: explore each instance once.
+    const explored = new Set<object>();
     instanceWrappers.forEach((wrapper: InstanceWrapper) => {
       const { instance } = wrapper;
 
       if (wrapper.isAlias || !instance || !Object.getPrototypeOf(instance)) {
         return;
       }
+      if (explored.has(instance)) {
+        return;
+      }
+      explored.add(instance);
 
       const processMethod = (name: string) =>
         wrapper.isDependencyTreeStatic()
