@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { CronCallback, CronJob, CronJobParams } from 'cron';
 import { CronOptions } from './decorators/cron.decorator.js';
+import { setLongInterval, setLongTimeout } from './long-timers.js';
 import { DUPLICATE_SCHEDULER } from './schedule.messages.js';
 import { SchedulerRegistry } from './scheduler.registry.js';
 
@@ -16,8 +17,12 @@ type CronOptionsHost = {
   options: CronOptions & Record<'cronTime', CronJobParams['cronTime']>;
 };
 
-type IntervalOptions = TargetHost & TimeoutHost & RefHost<number>;
-type TimeoutOptions = TargetHost & TimeoutHost & RefHost<number>;
+type IntervalOptions = TargetHost &
+  TimeoutHost &
+  RefHost<ReturnType<typeof setInterval>>;
+type TimeoutOptions = TargetHost &
+  TimeoutHost &
+  RefHost<ReturnType<typeof setTimeout>>;
 type CronJobOptions = TargetHost &
   CronOptionsHost &
   RefHost<CronJob> & { initialDelayRef?: ReturnType<typeof setTimeout> };
@@ -51,7 +56,7 @@ export class SchedulerOrchestrator
     const intervalKeys = Object.keys(this.intervals);
     intervalKeys.forEach((key) => {
       const options = this.intervals[key];
-      const intervalRef = setInterval(options.target, options.timeout);
+      const intervalRef = setLongInterval(options.target, options.timeout);
 
       options.ref = intervalRef;
       this.schedulerRegistry.addInterval(key, intervalRef);
@@ -62,7 +67,7 @@ export class SchedulerOrchestrator
     const timeoutKeys = Object.keys(this.timeouts);
     timeoutKeys.forEach((key) => {
       const options = this.timeouts[key];
-      const timeoutRef = setTimeout(options.target, options.timeout);
+      const timeoutRef = setLongTimeout(options.target, options.timeout);
 
       options.ref = timeoutRef;
       this.schedulerRegistry.addTimeout(key, timeoutRef);
@@ -83,7 +88,7 @@ export class SchedulerOrchestrator
       this.schedulerRegistry.addCronJob(key, cronJob);
 
       if (options.initialDelay && options.initialDelay > 0 && !options.disabled) {
-        this.cronJobs[key].initialDelayRef = setTimeout(() => {
+        this.cronJobs[key].initialDelayRef = setLongTimeout(() => {
           // Only start the job if it is still the one registered under this
           // name: the job may have been deleted while the delay was pending,
           // and a different job may even have been registered under the same
