@@ -83,6 +83,20 @@ export class SchedulerOrchestrator
       this.schedulerRegistry.addCronJob(key, cronJob);
 
       if (options.initialDelay && options.initialDelay > 0 && !options.disabled) {
+        // The job is not running yet, so "stop()" alone would not prevent the
+        // pending start. "setTime()" calls "stop()" once internally, which must
+        // not count as a request to stop the job.
+        let stopCalls = 0;
+        const { stop, setTime } = cronJob;
+        cronJob.stop = () => {
+          stopCalls++;
+          return stop.call(cronJob);
+        };
+        cronJob.setTime = (time) => {
+          setTime.call(cronJob, time);
+          stopCalls--;
+        };
+
         this.cronJobs[key].initialDelayRef = setTimeout(() => {
           // Only start the job if it is still the one registered under this
           // name: the job may have been deleted while the delay was pending,
@@ -90,6 +104,7 @@ export class SchedulerOrchestrator
           // name afterwards. Starting the captured reference would resurrect
           // the deleted job and run both jobs in parallel.
           if (
+            stopCalls === 0 &&
             this.schedulerRegistry.doesExist('cron', key) &&
             this.schedulerRegistry.getCronJob(key) === cronJob
           ) {

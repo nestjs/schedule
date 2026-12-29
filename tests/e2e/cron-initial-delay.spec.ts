@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { INestApplication, Injectable } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { CronJob } from 'cron';
+import { CronJob, CronTime } from 'cron';
 import { Cron, CronExpression } from '../../lib/index.js';
 import { ScheduleModule } from '../../lib/schedule.module.js';
 import { SchedulerRegistry } from '../../lib/scheduler.registry.js';
@@ -62,6 +62,46 @@ describe('Cron initialDelay resurrection', () => {
     // The new job keeps ticking...
     expect(newCalls).toBeGreaterThan(0);
     // ...while the deleted job must never execute again.
+    expect(service.oldJobCalls).toEqual(0);
+  });
+
+  it('does not start a job that was stopped during its initialDelay', async () => {
+    const service = app.get(ResurrectionService);
+    const registry = app.get(SchedulerRegistry);
+    await app.init();
+
+    registry.getCronJob('RESURRECT_ME').stop();
+
+    vi.advanceTimersByTime(7000);
+    expect(service.oldJobCalls).toEqual(0);
+  });
+
+  it('starts a job after its initialDelay when only its time was changed', async () => {
+    const service = app.get(ResurrectionService);
+    const registry = app.get(SchedulerRegistry);
+    await app.init();
+
+    registry
+      .getCronJob('RESURRECT_ME')
+      .setTime(new CronTime(CronExpression.EVERY_5_SECONDS));
+
+    vi.advanceTimersByTime(5000);
+    expect(service.oldJobCalls).toEqual(0);
+
+    vi.advanceTimersByTime(5000);
+    expect(service.oldJobCalls).toEqual(1);
+  });
+
+  it('keeps a stopped job stopped when its time is changed during the initialDelay', async () => {
+    const service = app.get(ResurrectionService);
+    const registry = app.get(SchedulerRegistry);
+    await app.init();
+
+    const job = registry.getCronJob('RESURRECT_ME');
+    job.stop();
+    job.setTime(new CronTime(CronExpression.EVERY_SECOND));
+
+    vi.advanceTimersByTime(7000);
     expect(service.oldJobCalls).toEqual(0);
   });
 });
