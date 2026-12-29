@@ -73,7 +73,7 @@ export class SchedulerOrchestrator
     const cronKeys = Object.keys(this.cronJobs);
     cronKeys.forEach((key) => {
       const { options, target } = this.cronJobs[key];
-      const cronJob = CronJob.from({
+      const cronJob = CronJob.from<null, null>({
         ...options,
         onTick: target as CronCallback<null, false>,
         start: !options.disabled && !options.initialDelay,
