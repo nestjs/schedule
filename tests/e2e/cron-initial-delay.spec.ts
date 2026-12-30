@@ -104,4 +104,18 @@ describe('Cron initialDelay resurrection', () => {
     vi.advanceTimersByTime(7000);
     expect(service.oldJobCalls).toEqual(0);
   });
+
+  it('stops a job after its initialDelay is over', async () => {
+    const service = app.get(ResurrectionService);
+    const registry = app.get(SchedulerRegistry);
+    await app.init();
+
+    vi.advanceTimersByTime(7000);
+    expect(service.oldJobCalls).toEqual(2);
+
+    registry.getCronJob('RESURRECT_ME').stop();
+
+    vi.advanceTimersByTime(7000);
+    expect(service.oldJobCalls).toEqual(2);
+  });
 });
